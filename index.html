@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz: Hardware e Software</title>
+    <style>
+        body {
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: linear-gradient(135deg, #1f1c2c, #928dab);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .quiz-container {
+            background: rgba(0, 0, 0, 0.85);
+            padding: 30px;
+            border-radius: 16px;
+            width: 550px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            position: relative;
+        }
+
+        h1,
+        h2,
+        p {
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            display: block;
+            margin: 10px auto;
+            padding: 12px;
+            width: 100%;
+            border: none;
+            border-radius: 8px;
+            background: #3e64ff;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .btn:hover {
+            background: #5edfff;
+            color: #111;
+        }
+
+        input {
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            width: 80%;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        #respostas-certas {
+            text-align: left;
+            margin-top: 20px;
+        }
+
+        #respostas-certas li {
+            margin: 8px 0;
+        }
+
+        #mensagem-erro {
+            color: red;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        #mensagem-obrigatorio {
+            color: red;
+            font-weight: bold;
+        }
+
+        .obs {
+            margin-top: 20px;
+            font-size: 14px;
+            font-style: italic;
+            color: #ccc;
+        }
+
+        #ranking {
+            text-align: left;
+            margin-top: 20px;
+        }
+
+        #ranking li {
+            margin: 5px 0;
+        }
+
+        #gerenciar-ranking,
+        #resposta-container {
+            margin-top: 20px;
+            display: none;
+        }
+
+        #emoji-confete {
+            cursor: pointer;
+        }
+
+        #engrenagem {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            font-size: 24px;
+            cursor: pointer;
+            user-select: none;
+        }
+    </style>
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+</head>
+
+<body>
+    <div class="quiz-container">
+        <!-- Engrenagem para abrir respostas -->
+        <div id="engrenagem" title="Clique para ver respostas">⚙️</div>
+
+        <!-- TELA INICIAL -->
+        <div id="tela-inicial">
+            <h1>Quiz: Hardware e Software 💻</h1>
+            <p>Este quiz serve para testar seus conhecimentos sobre hardware e software, sua história e conceitos importantes.<br>
+                Você tem <strong>duas tentativas</strong> para completá-lo.</p>
+            <input type="text" id="nomeUsuario" placeholder="Digite seu nome">
+            <input type="text" id="serieUsuario" placeholder="Digite sua série">
+            <button class="btn" onclick="iniciarQuiz()">Iniciar Quiz</button>
+            <p id="mensagem-obrigatorio"></p>
+            <p class="obs">OBS: Se o seu desempenho for muito bom, você ganhará um brinde 🎁!</p>
+        </div>
+
+        <!-- QUIZ -->
+        <div id="tela-quiz" style="display: none;">
+            <h2 id="pergunta"></h2>
+            <div id="opcoes"></div>
+        </div>
+
+        <!-- RESULTADO FINAL -->
+        <div id="tela-final" style="display: none;">
+            <h2 id="titulo-final">
+                Fim do Quiz!
+                <span id="emoji-confete" title="Clique para opções secretas">🎉</span>
+            </h2>
+            <p id="resultado"></p>
+            <button class="btn" onclick="reiniciarQuiz()">Tentar Novamente</button>
+
+            <!-- Container de respostas -->
+            <div id="resposta-container">
+                <input type="text" id="senhaRespostas" placeholder="Qual a senha?">
+                <button class="btn" onclick="mostrarRespostas()">Ver Respostas</button>
+                <p id="mensagem-erro"></p>
+                <ul id="respostas-certas"></ul>
+            </div>
+
+            <h3>Ranking:</h3>
+            <ul id="ranking"></ul>
+
+            <!-- Gerenciar Ranking oculto -->
+            <div id="gerenciar-ranking">
+                <h4>Remover jogador do ranking</h4>
+                <input type="text" id="palavraChave" placeholder="Palavra-chave">
+                <input type="text" id="nomeRemover" placeholder="Nome do jogador">
+                <button class="btn" onclick="removerJogador()">Remover</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Config Firebase
+        const firebaseConfig = {
+            apiKey: "SUA_API_KEY",
+            authDomain: "SEU_DOMINIO.firebaseapp.com",
+            databaseURL: "https://SEU_DOMINIO-default-rtdb.firebaseio.com",
+            projectId: "SEU_PROJECT_ID",
+            storageBucket: "SEU_BUCKET.appspot.com",
+            messagingSenderId: "SEU_MESSAGING_ID",
+            appId: "SEU_APP_ID"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // 50 perguntas
+        const todasPerguntas = [
+            { pergunta: "Em que ano foi lançado o primeiro processador Intel 4004?", opcoes: ["1965", "1971", "1980", "1995"], resposta: "1971" },
+            { pergunta: "Qual empresa criou o sistema operacional Windows?", opcoes: ["Apple", "IBM", "Microsoft", "Google"], resposta: "Microsoft" },
+            { pergunta: "O que é considerado hardware de saída?", opcoes: ["Teclado", "Mouse", "Monitor", "CPU"], resposta: "Monitor" },
+            { pergunta: "Qual software famoso foi criado em 1989 para editar planilhas?", opcoes: ["Word", "Excel", "Notepad", "PowerPoint"], resposta: "Excel" },
+            { pergunta: "O que é a BIOS em um computador?", opcoes: ["Um tipo de memória RAM", "Software básico de inicialização", "Dispositivo de armazenamento", "Processador gráfico"], resposta: "Software básico de inicialização" },
+            { pergunta: "Quem é conhecido como o pai da computação?", opcoes: ["Bill Gates", "Charles Babbage", "Alan Turing", "Steve Jobs"], resposta: "Charles Babbage" },
+            { pergunta: "Qual destes é um sistema operacional?", opcoes: ["Linux", "Intel", "Nvidia", "AMD"], resposta: "Linux" },
+            { pergunta: "O que é SSD?", opcoes: ["Um tipo de software", "Um tipo de memória de armazenamento", "Um sistema operacional", "Um antivírus"], resposta: "Um tipo de memória de armazenamento" },
+            { pergunta: "Quem fundou a Microsoft em 1975?", opcoes: ["Steve Jobs", "Bill Gates", "Mark Zuckerberg", "Elon Musk"], resposta: "Bill Gates" },
+            { pergunta: "O que significa a sigla GPU?", opcoes: ["General Processing Unit", "Graphics Processing Unit", "Global Programming Utility", "Game Performance Upgrade"], resposta: "Graphics Processing Unit" },
+            { pergunta: "Quem desenvolveu o primeiro algoritmo para ser processado por uma máquina?", opcoes: ["Ada Lovelace", "Grace Hopper", "Alan Turing", "Linus Torvalds"], resposta: "Ada Lovelace" },
+            { pergunta: "Qual empresa lançou o primeiro Macintosh em 1984?", opcoes: ["Microsoft", "Apple", "IBM", "HP"], resposta: "Apple" },
+            { pergunta: "O que é considerado memória volátil?", opcoes: ["RAM", "ROM", "HD", "SSD"], resposta: "RAM" },
+            { pergunta: "O que significa BIOS?", opcoes: ["Basic Input Output System", "Binary Input Operating System", "Basic Internet Output System", "Binary Input Output System"], resposta: "Basic Input Output System" },
+            { pergunta: "Qual é a função do processador?", opcoes: ["Armazenar dados", "Executar instruções", "Gerar energia", "Conectar a internet"], resposta: "Executar instruções" },
+            { pergunta: "O que é um Sistema Operacional?", opcoes: ["Hardware do computador", "Software que gerencia recursos", "Memória RAM", "Placa de vídeo"], resposta: "Software que gerencia recursos" },
+            { pergunta: "Qual destas é uma linguagem de programação?", opcoes: ["HTML", "CPU", "SSD", "GPU"], resposta: "HTML" },
+            { pergunta: "O que significa HDD?", opcoes: ["Hard Disk Drive", "High Data Device", "Hardware Disk Device", "High Definition Drive"], resposta: "Hard Disk Drive" },
+            { pergunta: "Qual componente é responsável por processar gráficos?", opcoes: ["CPU", "GPU", "RAM", "HD"], resposta: "GPU" },
+            { pergunta: "Qual empresa criou o Linux?", opcoes: ["Linus Torvalds", "Bill Gates", "Steve Jobs", "Mark Zuckerberg"], resposta: "Linus Torvalds" },
+            { pergunta: "Qual a principal função da memória RAM?", opcoes: ["Armazenar dados permanentemente", "Processar gráficos", "Armazenar dados temporariamente", "Executar programas"], resposta: "Armazenar dados temporariamente" },
+            { pergunta: "O que é overclock?", opcoes: ["Aumento da frequência do processador", "Atualização do sistema operacional", "Melhoria da placa de vídeo", "Troca do HD"], resposta: "Aumento da frequência do processador" },
+            { pergunta: "Qual dispositivo é considerado de entrada?", opcoes: ["Monitor", "Teclado", "Impressora", "Caixa de som"], resposta: "Teclado" },
+            { pergunta: "O que é firmware?", opcoes: ["Software embutido em hardware", "Programa de edição", "Sistema operacional", "Hardware de saída"], resposta: "Software embutido em hardware" },
+            { pergunta: "Qual é a função de uma placa-mãe?", opcoes: ["Armazenar arquivos", "Gerenciar comunicação entre componentes", "Exibir imagens", "Processar som"], resposta: "Gerenciar comunicação entre componentes" },
+            { pergunta: "Qual destes dispositivos utiliza memória volátil?", opcoes: ["RAM", "HD", "SSD", "ROM"], resposta: "RAM" },
+            { pergunta: "O que é cache do processador?", opcoes: ["Memória de alta velocidade", "HD externo", "Placa de vídeo", "Sistema operacional"], resposta: "Memória de alta velocidade" },
+            { pergunta: "O que significa a sigla ROM?", opcoes: ["Read-Only Memory", "Random Operating Memory", "Run Output Module", "Real Operating Machine"], resposta: "Read-Only Memory" },
+            { pergunta: "Qual componente é responsável por armazenar dados permanentemente?", opcoes: ["RAM", "SSD", "CPU", "GPU"], resposta: "SSD" },
+            { pergunta: "O que é um driver?", opcoes: ["Programa que controla hardware", "Programa de edição", "Sistema operacional", "Memória RAM"], resposta: "Programa que controla hardware" },
+            { pergunta: "Qual empresa criou o sistema Unix?", opcoes: ["AT&T", "Microsoft", "Apple", "IBM"], resposta: "AT&T" },
+            { pergunta: "O que significa multitarefa em um computador?", opcoes: ["Executar várias tarefas simultaneamente", "Conectar a internet", "Atualizar drivers", "Desfragmentar HD"], resposta: "Executar várias tarefas simultaneamente" },
+            { pergunta: "Qual dispositivo é considerado de saída de áudio?", opcoes: ["Caixa de som", "Teclado", "Mouse", "Monitor"], resposta: "Caixa de som" },
+            { pergunta: "Qual destes é um exemplo de software de segurança?", opcoes: ["Antivírus", "SSD", "CPU", "GPU"], resposta: "Antivírus" },
+            { pergunta: "O que é virtualização?", opcoes: ["Executar múltiplos sistemas operacionais em uma máquina", "Aumentar a velocidade da internet", "Instalar hardware", "Atualizar o Windows"], resposta: "Executar múltiplos sistemas operacionais em uma máquina" },
+            { pergunta: "Qual empresa desenvolveu o Windows 95?", opcoes: ["Microsoft", "Apple", "IBM", "Google"], resposta: "Microsoft" },
+            { pergunta: "O que é BIOS UEFI?", opcoes: ["Interface moderna de inicialização", "Memória RAM", "HD", "Placa-mãe"], resposta: "Interface moderna de inicialização" },
+            { pergunta: "O que é um sistema de arquivos?", opcoes: ["Forma de organizar dados no armazenamento", "Processador", "Placa de vídeo", "Memória RAM"], resposta: "Forma de organizar dados no armazenamento" },
+            { pergunta: "Qual é a função de uma fonte de alimentação?", opcoes: ["Fornecer energia aos componentes", "Armazenar dados", "Executar programas", "Editar imagens"], resposta: "Fornecer energia aos componentes" },
+            { pergunta: "O que é um algoritmo?", opcoes: ["Conjunto de instruções para resolver um problema", "Placa de vídeo", "Memória RAM", "Processador"], resposta: "Conjunto de instruções para resolver um problema" },
+            { pergunta: "O que é um compilador?", opcoes: ["Programa que traduz código-fonte", "Memória RAM", "Sistema operacional", "HD"], resposta: "Programa que traduz código-fonte" },
+            { pergunta: "O que é cache L1, L2 e L3?", opcoes: ["Memória rápida do processador", "Tipos de HD", "Software de edição", "Placa-mãe"], resposta: "Memória rápida do processador" },
+            { pergunta: "O que é um bit?", opcoes: ["Unidade mínima de informação", "Processador", "Memória RAM", "Sistema operacional"], resposta: "Unidade mínima de informação" },
+            { pergunta: "O que é um byte?", opcoes: ["Conjunto de 8 bits", "Processador", "Memória RAM", "GPU"], resposta: "Conjunto de 8 bits" },
+            { pergunta: "Qual é a função de um firewall?", opcoes: ["Proteção de rede", "Processar gráficos", "Armazenar arquivos", "Atualizar sistema"], resposta: "Proteção de rede" },
+            { pergunta: "O que é um kernel?", opcoes: ["Núcleo do sistema operacional", "HD", "RAM", "GPU"], resposta: "Núcleo do sistema operacional" },
+            { pergunta: "O que é uma VM (máquina virtual)?", opcoes: ["Computador virtualizado", "HD externo", "Placa-mãe", "Processador"], resposta: "Computador virtualizado" },
+            { pergunta: "Qual componente é responsável pelo processamento central?", opcoes: ["CPU", "GPU", "RAM", "SSD"], resposta: "CPU" },
+            { pergunta: "O que é um periférico?", opcoes: ["Dispositivo externo ao computador", "Processador", "Software", "Sistema operacional"], resposta: "Dispositivo externo ao computador" },
+            { pergunta: "O que significa a sigla API?", opcoes: ["Interface de Programação de Aplicações", "Memória RAM", "Processador", "HD"], resposta: "Interface de Programação de Aplicações" },
+            { pergunta: "O que é uma IDE (Integrated Development Environment)?", opcoes: ["Ambiente de desenvolvimento integrado", "Processador", "HD", "Memória RAM"], resposta: "Ambiente de desenvolvimento integrado" },
+            { pergunta: "Qual a função do registry no Windows?", opcoes: ["Armazenar configurações do sistema", "Executar programas", "Gerar energia", "Editar gráficos"], resposta: "Armazenar configurações do sistema" },
+            { pergunta: "O que é um sistema operacional de tempo real?", opcoes: ["Sistema com resposta imediata a eventos", "Windows", "Linux", "MacOS"], resposta: "Sistema com resposta imediata a eventos" },
+            { pergunta: "O que significa BIOS POST?", opcoes: ["Power-On Self-Test", "Basic Input Output System", "Primary Operating System Test", "Preboot Output System Test"], resposta: "Power-On Self-Test" },
+            { pergunta: "O que é RAID em armazenamento?", opcoes: ["Conjunto de discos para redundância", "Placa de vídeo", "Memória RAM", "Sistema operacional"], resposta: "Conjunto de discos para redundância" },
+            { pergunta: "O que é um snapshot em virtualização?", opcoes: ["Imagem do estado atual da máquina virtual", "Memória RAM", "HD", "Processador"], resposta: "Imagem do estado atual da máquina virtual" }
+        ];
+
+        let perguntas = [], indice = 0, pontos = 0, tempoInicio = 0;
+
+        function embaralhar(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function sortearPerguntas() {
+            return embaralhar([...todasPerguntas]).slice(0, 10);
+        }
+
+        function iniciarQuiz() {
+            const nome = document.getElementById("nomeUsuario").value.trim();
+            const serie = document.getElementById("serieUsuario").value.trim();
+            const msg = document.getElementById("mensagem-obrigatorio");
+            if (!nome || !serie) { msg.innerText = "Obrigatório: digite seu nome e série!"; return; }
+            msg.innerText = "";
+            document.getElementById("tela-inicial").style.display = "none";
+            document.getElementById("tela-quiz").style.display = "block";
+            indice = 0; pontos = 0; perguntas = sortearPerguntas();
+            tempoInicio = Date.now();
+            mostrarPergunta();
+        }
+
+        function mostrarPergunta() {
+            if (indice < perguntas.length) {
+                const p = perguntas[indice];
+                document.getElementById("pergunta").innerText = p.pergunta;
+                const opcoesDiv = document.getElementById("opcoes");
+                opcoesDiv.innerHTML = "";
+                p.opcoes.forEach(opcao => {
+                    const btn = document.createElement("button");
+                    btn.classList.add("btn");
+                    btn.innerText = opcao;
+                    btn.onclick = () => verificarResposta(opcao);
+                    opcoesDiv.appendChild(btn);
+                });
+            } else finalizarQuiz();
+        }
+
+        function verificarResposta(opcao) {
+            if (opcao === perguntas[indice].resposta) pontos++;
+            indice++;
+            mostrarPergunta();
+        }
+
+        function finalizarQuiz() {
+            document.getElementById("tela-quiz").style.display = "none";
+            document.getElementById("tela-final").style.display = "block";
+            const tempoFim = Date.now();
+            const tempoGasto = Math.floor((tempoFim - tempoInicio) / 1000);
+            document.getElementById("resultado").innerText = `Você acertou ${pontos} de ${perguntas.length} perguntas. Tempo: ${tempoGasto}s`;
+            salvarRankingFirebase(tempoGasto);
+        }
+
+        function salvarRankingFirebase(tempoGasto) {
+            const nome = document.getElementById("nomeUsuario").value.trim();
+            const serie = document.getElementById("serieUsuario").value.trim();
+            const novoRef = database.ref('ranking').push();
+            novoRef.set({ nome, serie, pontos, tempo: tempoGasto }, () => { atualizarRanking(); });
+        }
+
+        function atualizarRanking() {
+            const lista = document.getElementById("ranking");
+            lista.innerHTML = "";
+            database.ref('ranking').once('value').then(snapshot => {
+                const dados = snapshot.val();
+                if (!dados) return;
+                const firebaseRanking = Object.values(dados);
+                firebaseRanking.sort((a, b) => b.pontos - a.pontos);
+                firebaseRanking.forEach((j, i) => {
+                    const li = document.createElement("li");
+                    li.innerText = `${i + 1}. ${j.nome} (Série ${j.serie}) → ${j.pontos} pontos → Tempo: ${j.tempo}s`;
+                    lista.appendChild(li);
+                });
+            });
+        }
+
+        function mostrarRespostas() {
+            const senha = document.getElementById("senhaRespostas").value.trim();
+            const lista = document.getElementById("respostas-certas");
+            const erro = document.getElementById("mensagem-erro");
+            if (senha === "RESPOSTA") {
+                erro.innerText = ""; lista.innerHTML = "";
+                perguntas.forEach((p, i) => {
+                    const li = document.createElement("li");
+                    li.innerText = `${i + 1}. ${p.pergunta} → Resposta: ${p.resposta}`;
+                    lista.appendChild(li);
+                });
+            } else { lista.innerHTML = ""; erro.innerText = "Resposta incorreta!"; }
+        }
+
+        function reiniciarQuiz() {
+            document.getElementById("tela-final").style.display = "none";
+            document.getElementById("tela-inicial").style.display = "block";
+            document.getElementById("nomeUsuario").value = "";
+            document.getElementById("serieUsuario").value = "";
+            document.getElementById("respostas-certas").innerHTML = "";
+            document.getElementById("senhaRespostas").value = "";
+            document.getElementById("mensagem-erro").innerText = "";
+            document.getElementById("mensagem-obrigatorio").innerText = "";
+            document.getElementById("gerenciar-ranking").style.display = "none";
+            document.getElementById("resposta-container").style.display = "none";
+        }
+
+        function removerJogador() {
+            const chave = document.getElementById("palavraChave").value.trim();
+            const nomeRemover = document.getElementById("nomeRemover").value.trim();
+            if (chave !== "Excluido") { alert("Palavra-chave incorreta!"); return; }
+            if (!nomeRemover) { alert("Digite o nome do jogador para remover."); return; }
+            database.ref('ranking').once('value').then(snapshot => {
+                let dados = snapshot.val() || {};
+                if (nomeRemover.toLowerCase() === "todos") {
+                    database.ref('ranking').remove();
+                    alert("Todos os jogadores foram removidos!");
+                } else {
+                    Object.keys(dados).forEach(key => {
+                        if (dados[key].nome === nomeRemover) database.ref('ranking/' + key).remove();
+                    });
+                    alert(`Jogador ${nomeRemover} removido.`);
+                }
+                atualizarRanking();
+                document.getElementById("palavraChave").value = "";
+                document.getElementById("nomeRemover").value = "";
+            });
+        }
+
+        document.getElementById("emoji-confete").onclick = function () {
+            const div = document.getElementById("gerenciar-ranking");
+            div.style.display = div.style.display === "none" ? "block" : "none";
+        }
+
+        document.getElementById("engrenagem").onclick = function () {
+            const div = document.getElementById("resposta-container");
+            div.style.display = div.style.display === "none" ? "block" : "none";
+        }
+
+        window.onload = atualizarRanking;
+    </script>
+</body>
+</html>
